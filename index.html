@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>MotoTrack - Multi Entregas com WhatsApp</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0a0a0a;
+            color: #e0e0e0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .header {
+            background: #111;
+            padding: 12px 16px;
+            text-align: center;
+            border-bottom: 2px solid #3ecf8e;
+        }
+
+        .header h1 {
+            font-size: 1.2rem;
+            color: #3ecf8e;
+        }
+
+        .header p {
+            font-size: 0.7rem;
+            color: #888;
+            margin-top: 4px;
+        }
+
+        #map {
+            flex: 1;
+            width: 100%;
+            min-height: 200px;
+            background: #1a1a2e;
+        }
+
+        .panel {
+            background: #121212;
+            padding: 12px;
+            max-height: 45%;
+            overflow-y: auto;
+            border-top: 1px solid #2a2a2a;
+        }
+
+        .info-bar {
+            background: #1e1e2e;
+            padding: 8px 12px;
+            border-radius: 12px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .info-bar span {
+            color: #3ecf8e;
+            font-weight: bold;
+        }
+
+        input, textarea {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 8px;
+            background: #1f1f2f;
+            border: 1px solid #333;
+            border-radius: 10px;
+            color: white;
+            font-size: 14px;
+        }
+
+        textarea {
+            resize: vertical;
+        }
+
+        button {
+            padding: 10px 16px;
+            border: none;
+            border-radius: 30px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+            font-size: 14px;
+        }
+
+        .btn-primary {
+            background: #3ecf8e;
+            color: #0a0a0a;
+            width: 100%;
+        }
+
+        .btn-danger {
+            background: #d32f2f;
+            color: white;
+            width: 100%;
+            margin-top: 10px;
+        }
+
+        .btn-success {
+            background: #2196f3;
+            color: white;
+            width: 100%;
+            margin-bottom: 10px;
+        }
+
+        .entrega-card {
+            background: #1e1e2e;
+            border-radius: 12px;
+            padding: 10px;
+            margin-bottom: 8px;
+            border-left: 3px solid #3ecf8e;
+        }
+
+        .entrega-end {
+            font-weight: bold;
+            font-size: 13px;
+            margin-bottom: 4px;
+        }
+
+        .entrega-detalhes {
+            font-size: 11px;
+            color: #aaa;
+            margin-bottom: 8px;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .btn-wa {
+            background: #25D366;
+            color: black;
+            font-size: 11px;
+            padding: 5px 10px;
+        }
+
+        .btn-link {
+            background: #2c3e66;
+            color: white;
+            font-size: 11px;
+            padding: 5px 10px;
+        }
+
+        .btn-pular {
+            background: #ff8c42;
+            color: black;
+            font-size: 11px;
+            padding: 5px 10px;
+        }
+
+        .btn-concluir {
+            background: #3ecf8e;
+            color: black;
+            font-size: 11px;
+            padding: 5px 10px;
+        }
+
+        .lista-entregas {
+            max-height: 200px;
+            overflow-y: auto;
+            margin-top: 8px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+            font-size: 13px;
+        }
+
+        hr {
+            border-color: #2a2a2a;
+            margin: 12px 0;
+        }
+
+        .gps-status {
+            font-size: 10px;
+            color: #3ecf8e;
+            margin-top: 4px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>🏍️ MOTOTRACK PRO</h1>
+    <p>Multi Entregas · Rastreamento ao vivo</p>
+</div>
+
+<div id="map"></div>
+
+<div class="panel">
+    <div class="info-bar">
+        <div>🏍️ <span id="entregadorNome">---</span></div>
+        <div>📦 <span id="totalEntregas">0</span> pendentes</div>
+        <div>📍 <span id="proxEnd">---</span></div>
+    </div>
+
+    <!-- Área do entregador -->
+    <div id="areaEntregador">
+        <input type="text" id="inputNome" placeholder="Seu nome (entregador)" autocomplete="off">
+        <button class="btn-success" id="btnIniciar">🚀 INICIAR SESSÃO</button>
+        <div id="gpsStatus" class="gps-status"></div>
+        
+        <div id="formEntrega" style="display: none;">
+            <hr>
+            <input type="text" id="inputTel" placeholder="Telefone cliente (ex: 83999999999)">
+            <input type="text" id="inputCliente" placeholder="Nome do cliente">
+            <textarea id="inputEndereco" rows="2" placeholder="Endereço completo do cliente"></textarea>
+            <button class="btn-primary" id="btnAddEntrega">➕ ADICIONAR ENTREGA</button>
+        </div>
+
+        <div id="listaContainer" class="lista-entregas">
+            <div class="empty-state">⚡ Inicie sua sessão</div>
+        </div>
+
+        <button class="btn-danger" id="btnReset">🔄 ENCERRAR SESSÃO</button>
+    </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+    // ========== VARIÁVEIS GLOBAIS ==========
+    let entregas = [];
+    let sessaoAtiva = false;
+    let nomeEntregador = "";
+    let mapa = null;
+    let marcadorMoto = null;
+    let linhaRota = null;
+    let watchGPS = null;
+    let posicaoAtual = { lat: null, lng: null };
+    let clientesMarkers = [];
+
+    // ========== INICIALIZAR MAPA ==========
+    function initMap() {
+        // Começa com uma view padrão, mas será atualizada pela localização
+        mapa = L.map('map').setView([-23.5505, -46.6333], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap',
+            maxZoom: 19
+        }).addTo(mapa);
+        
+        // Já tenta obter localização imediatamente
+        if (navigator.geolocation) {
+            document.getElementById("gpsStatus").innerHTML = "🟡 Buscando localização...";
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    posicaoAtual = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+                    mapa.setView([posicaoAtual.lat, posicaoAtual.lng], 16);
+                    atualizarMarcadorMoto(posicaoAtual.lat, posicaoAtual.lng);
+                    document.getElementById("gpsStatus").innerHTML = "🟢 GPS ativo - localização em tempo real";
+                },
+                (err) => {
+                    console.log("Erro GPS:", err);
+                    document.getElementById("gpsStatus").innerHTML = "🔴 Erro GPS - use localização real para rastrear";
+                    // Fallback para São Paulo apenas se não tiver localização
+                    posicaoAtual = { lat: -23.5505, lng: -46.6333 };
+                    atualizarMarcadorMoto(-23.5505, -46.6333);
+                }
+            );
+        }
+    }
+
+    // ========== ATUALIZAR MARCADOR DA MOTO ==========
+    function atualizarMarcadorMoto(lat, lng) {
+        if (marcadorMoto) {
+            marcadorMoto.setLatLng([lat, lng]);
+        } else {
+            const iconeMoto = L.divIcon({
+                html: '<div style="background:#3ecf8e; width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid white; box-shadow:0 2px 8px black;"><span style="font-size:24px;">🏍️</span></div>',
+                iconSize: [42, 42],
+                className: 'moto-marker'
+            });
+            marcadorMoto = L.marker([lat, lng], { icon: iconeMoto }).addTo(mapa);
+        }
+        posicaoAtual = { lat, lng };
+        desenharRota();
+        
+        // Salvar posição para o modo cliente
+        salvarPosicaoGlobal(lat, lng);
+    }
+
+    // ========== SALVAR POSIÇÃO GLOBAL PARA CLIENTE ==========
+    function salvarPosicaoGlobal(lat, lng) {
+        const dadosGlobal = {
+            posicaoEntregador: { lat, lng },
+            entregas: entregas,
+            nomeEntregador: nomeEntregador,
+            ultimaAtualizacao: Date.now()
+        };
+        localStorage.setItem("mototrack_global", JSON.stringify(dadosGlobal));
+    }
+
+    // ========== GEOCODIFICAR ENDEREÇO ==========
+    async function geocode(endereco) {
+        try {
+            const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(endereco)}&limit=1`;
+            const resp = await fetch(url);
+            const data = await resp.json();
+            if (data && data.length > 0) {
+                return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+            }
+            return null;
+        } catch(e) {
+            console.error("Erro geocode:", e);
+            return null;
+        }
+    }
+
+    // ========== DESENHAR ROTA OTIMIZADA ==========
+    async function desenharRota() {
+        if (!marcadorMoto || !posicaoAtual.lat) return;
+        
+        const pendentes = entregas.filter(e => e.status !== 'concluido');
+        if (pendentes.length === 0) {
+            if (linhaRota) linhaRota.remove();
+            return;
+        }
+        
+        // Construir string de coordenadas para OSRM
+        let coords = `${posicaoAtual.lng},${posicaoAtual.lat}`;
+        pendentes.forEach(e => {
+            if (e.lat && e.lng) {
+                coords += `;${e.lng},${e.lat}`;
+            }
+        });
+        
+        try {
+            const url = `https://router.project-osrm.org/trip/v1/driving/${coords}?source=first&roundtrip=false&geometries=geojson&overview=full`;
+            const resp = await fetch(url);
+            const data = await resp.json();
+            
+            if (data.code === "Ok" && data.trips && data.trips.length > 0) {
+                const pontos = data.trips[0].geometry.coordinates.map(c => [c[1], c[0]]);
+                if (linhaRota) linhaRota.remove();
+                linhaRota = L.polyline(pontos, { color: "#3ecf8e", weight: 4, opacity: 0.8 }).addTo(mapa);
+                if (pontos.length > 0) {
+                    mapa.fitBounds(linhaRota.getBounds(), { padding: [50, 50] });
+                }
+            }
+        } catch(e) {
+            console.warn("Erro rota:", e);
+            desenharRotaSimples();
+        }
+    }
+
+    function desenharRotaSimples() {
+        if (linhaRota) linhaRota.remove();
+        const pendentes = entregas.filter(e => e.status !== 'concluido');
+        if (pendentes.length === 0 || !posicaoAtual.lat) return;
+        
+        const pontos = [[posicaoAtual.lat, posicaoAtual.lng]];
+        pendentes.forEach(e => {
+            if (e.lat && e.lng) pontos.push([e.lat, e.lng]);
+        });
+        
+        if (pontos.length > 1) {
+            linhaRota = L.polyline(pontos, { color: "#ffaa44", weight: 3, dashArray: "6,6" }).addTo(mapa);
+        }
+    }
+
+    // ========== GERAR LINK DE RASTREAMENTO ==========
+    function gerarLink(entregaId) {
+        return window.location.origin + window.location.pathname + "?id=" + entregaId + "&entregador=" + encodeURIComponent(nomeEntregador);
+    }
+
+    // ========== ENVIAR WHATSAPP COM NOME DO CLIENTE ==========
+    function enviarWhatsApp(entrega) {
+        if (!entrega.telefone) {
+            alert("Telefone não informado!");
+            return;
+        }
+        const link = gerarLink(entrega.id);
+        const nomeCliente = entrega.cliente || "Cliente";
+        const msg = `🛵 *ACOMPANHE SUA ENTREGA* 🛵\n\nOlá *${nomeCliente}*! Seu pedido está a caminho com o entregador *${nomeEntregador}*.\n\n🔗 *Link de rastreamento:* ${link}\n📍 *Destino:* ${entrega.endereco}\n\n✨ Clique no link acima para ver a localização do entregador em tempo real!`;
+        const telLimpo = entrega.telefone.replace(/\D/g, '');
+        window.open(`https://wa.me/55${telLimpo}?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    // ========== COPIAR LINK ==========
+    function copiarLink(entrega) {
+        const link = gerarLink(entrega.id);
+        navigator.clipboard.writeText(link);
+        alert("✅ Link copiado: " + link);
+    }
+
+    // ========== PULAR ENTREGA ==========
+    function pularEntrega(id) {
+        const index = entregas.findIndex(e => e.id === id);
+        if (index !== -1 && entregas[index].status !== 'concluido') {
+            const [item] = entregas.splice(index, 1);
+            entregas.push(item);
+            renderizarLista();
+            desenharRota();
+            salvarLocal();
+            salvarPosicaoGlobal(posicaoAtual.lat, posicaoAtual.lng);
+        }
+    }
+
+    // ========== CONCLUIR ENTREGA ==========
+    function concluirEntrega(id) {
+        const entrega = entregas.find(e => e.id === id);
+        if (entrega) {
+            entrega.status = 'concluido';
+            renderizarLista();
+            desenharRota();
+            salvarLocal();
+            salvarPosicaoGlobal(posicaoAtual.lat, posicaoAtual.lng);
+            
+            // Remover marcador do cliente
+            if (entrega.marcador) {
+                mapa.removeLayer(entrega.marcador);
+            }
+        }
+    }
+
+    // ========== ADICIONAR MARCADORES DOS CLIENTES (CASAS) ==========
+    function adicionarMarcadoresClientes() {
+        // Remover marcadores antigos
+        clientesMarkers.forEach(marker => {
+            if (marker) mapa.removeLayer(marker);
+        });
+        clientesMarkers = [];
+        
+        entregas.forEach(entrega => {
+            if (entrega.status !== 'concluido' && entrega.lat && entrega.lng) {
+                const iconeCasa = L.divIcon({
+                    html: '<div style="background:#ff8c42; width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid white; box-shadow:0 2px 5px black;"><span style="font-size:20px;">🏡</span></div>',
+                    iconSize: [34, 34],
+                    className: 'casa-marker'
+                });
+                const marker = L.marker([entrega.lat, entrega.lng], { icon: iconeCasa })
+                    .addTo(mapa)
+                    .bindPopup(`<b>${entrega.cliente || "Cliente"}</b><br>${entrega.endereco}`);
+                marker.on('click', () => marker.openPopup());
+                clientesMarkers.push(marker);
+                entrega.marcador = marker;
+            }
+        });
+    }
+
+    // ========== RENDERIZAR LISTA DE ENTREGAS ==========
+    function renderizarLista() {
+        const container = document.getElementById("listaContainer");
+        const pendentes = entregas.filter(e => e.status !== 'concluido');
+        
+        document.getElementById("totalEntregas").innerHTML = pendentes.length;
+        if (pendentes.length > 0) {
+            document.getElementById("proxEnd").innerHTML = pendentes[0].endereco.substring(0, 25);
+        } else {
+            document.getElementById("proxEnd").innerHTML = "---";
+        }
+        
+        if (!sessaoAtiva || entregas.length === 0) {
+            container.innerHTML = '<div class="empty-state">📦 Nenhuma entrega adicionada</div>';
+            return;
+        }
+        
+        container.innerHTML = "";
+        entregas.forEach(ent => {
+            const concluido = ent.status === 'concluido';
+            const card = document.createElement("div");
+            card.className = "entrega-card";
+            card.style.opacity = concluido ? "0.5" : "1";
+            card.innerHTML = `
+                <div class="entrega-end">📍 ${ent.endereco.substring(0, 50)}${ent.endereco.length > 50 ? '...' : ''}</div>
+                <div class="entrega-detalhes">🧑 ${ent.cliente || "Cliente"} | 📞 ${ent.telefone || "sem tel"} ${concluido ? '✅ CONCLUÍDA' : ''}</div>
+                ${!concluido ? `
+                    <div class="btn-group">
+                        <button class="btn-wa" data-id="${ent.id}">📲 WhatsApp</button>
+                        <button class="btn-link" data-id="${ent.id}">🔗 Copiar Link</button>
+                        <button class="btn-pular" data-id="${ent.id}">⏩ Pular</button>
+                        <button class="btn-concluir" data-id="${ent.id}">✅ Concluir</button>
+                    </div>
+                ` : ''}
+            `;
+            container.appendChild(card);
+        });
+        
+        // Adicionar eventos
+        document.querySelectorAll('.btn-wa').forEach(btn => {
+            btn.onclick = () => {
+                const id = btn.getAttribute('data-id');
+                const ent = entregas.find(e => e.id === id);
+                if (ent) enviarWhatsApp(ent);
+            };
+        });
+        document.querySelectorAll('.btn-link').forEach(btn => {
+            btn.onclick = () => {
+                const id = btn.getAttribute('data-id');
+                const ent = entregas.find(e => e.id === id);
+                if (ent) copiarLink(ent);
+            };
+        });
+        document.querySelectorAll('.btn-pular').forEach(btn => {
+            btn.onclick = () => pularEntrega(btn.getAttribute('data-id'));
+        });
+        document.querySelectorAll('.btn-concluir').forEach(btn => {
+            btn.onclick = () => concluirEntrega(btn.getAttribute('data-id'));
+        });
+        
+        adicionarMarcadoresClientes();
+    }
+
+    // ========== SALVAR LOCALMENTE ==========
+    function salvarLocal() {
+        const dados = {
+            entregas: entregas,
+            nomeEntregador: nomeEntregador,
+            sessaoAtiva: sessaoAtiva
+        };
+        localStorage.setItem("mototrack_dados", JSON.stringify(dados));
+    }
+
+    function carregarLocal() {
+        const saved = localStorage.getItem("mototrack_dados");
+        if (saved) {
+            try {
+                const dados = JSON.parse(saved);
+                entregas = dados.entregas || [];
+                nomeEntregador = dados.nomeEntregador || "";
+                sessaoAtiva = dados.sessaoAtiva || false;
+                
+                if (sessaoAtiva && nomeEntregador) {
+                    document.getElementById("inputNome").value = nomeEntregador;
+                    document.getElementById("entregadorNome").innerHTML = nomeEntregador;
+                    document.getElementById("formEntrega").style.display = "block";
+                    renderizarLista();
+                    desenharRota();
+                    iniciarGPS();
+                }
+            } catch(e) {}
+        }
+    }
+
+    // ========== INICIAR GPS ==========
+    function iniciarGPS() {
+        if (watchGPS) navigator.geolocation.clearWatch(watchGPS);
+        
+        watchGPS = navigator.geolocation.watchPosition(
+            (pos) => {
+                const { latitude, longitude } = pos.coords;
+                atualizarMarcadorMoto(latitude, longitude);
+                document.getElementById("gpsStatus").innerHTML = "🟢 GPS ativo - localização em tempo real";
+            },
+            (err) => {
+                console.error("GPS error:", err);
+                document.getElementById("gpsStatus").innerHTML = "🔴 Erro no GPS - verifique permissões";
+            },
+            { enableHighAccuracy: true, maximumAge: 3000 }
+        );
+        
+        // Obter posição inicial imediatamente
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                posicaoAtual = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+                atualizarMarcadorMoto(posicaoAtual.lat, posicaoAtual.lng);
+                mapa.setView([posicaoAtual.lat, posicaoAtual.lng], 16);
+            },
+            (err) => {
+                console.log("Erro posição inicial:", err);
+            }
+        );
+    }
+
+    // ========== INICIAR SESSÃO ==========
+    function iniciarSessao() {
+        const nome = document.getElementById("inputNome").value.trim();
+        if (!nome) {
+            alert("Digite seu nome!");
+            return;
+        }
+        
+        nomeEntregador = nome;
+        sessaoAtiva = true;
+        
+        document.getElementById("entregadorNome").innerHTML = nome;
+        document.getElementById("formEntrega").style.display = "block";
+        
+        iniciarGPS();
+        salvarLocal();
+        salvarPosicaoGlobal(posicaoAtual.lat, posicaoAtual.lng);
+    }
+
+    // ========== ADICIONAR ENTREGA ==========
+    async function adicionarEntrega() {
+        const telefone = document.getElementById("inputTel").value.trim();
+        const cliente = document.getElementById("inputCliente").value.trim() || "Cliente";
+        const endereco = document.getElementById("inputEndereco").value.trim();
+        
+        if (!endereco) {
+            alert("Digite o endereço!");
+            return;
+        }
+        if (!telefone) {
+            alert("Digite o telefone do cliente!");
+            return;
+        }
+        
+        document.getElementById("gpsStatus").innerHTML = "🟡 Buscando coordenadas do endereço...";
+        
+        // Buscar coordenadas
+        const coords = await geocode(endereco);
+        if (!coords) {
+            alert("Endereço não encontrado! Tente ser mais específico (cidade, estado)");
+            document.getElementById("gpsStatus").innerHTML = "🟢 GPS ativo";
+            return;
+        }
+        
+        const novaEntrega = {
+            id: Date.now().toString(),
+            telefone: telefone,
+            cliente: cliente,
+            endereco: endereco,
+            lat: coords.lat,
+            lng: coords.lng,
+            status: 'pendente',
+            created_at: new Date().toISOString()
+        };
+        
+        entregas.push(novaEntrega);
+        
+        // Limpar campos
+        document.getElementById("inputTel").value = "";
+        document.getElementById("inputCliente").value = "";
+        document.getElementById("inputEndereco").value = "";
+        
+        renderizarLista();
+        desenharRota();
+        salvarLocal();
+        salvarPosicaoGlobal(posicaoAtual.lat, posicaoAtual.lng);
+        document.getElementById("gpsStatus").innerHTML = "🟢 GPS ativo - entrega adicionada";
+    }
+
+    // ========== RESETAR SESSÃO ==========
+    function resetarSessao() {
+        if (watchGPS) navigator.geolocation.clearWatch(watchGPS);
+        entregas = [];
+        sessaoAtiva = false;
+        nomeEntregador = "";
+        localStorage.removeItem("mototrack_dados");
+        
+        document.getElementById("entregadorNome").innerHTML = "---";
+        document.getElementById("formEntrega").style.display = "none";
+        document.getElementById("listaContainer").innerHTML = '<div class="empty-state">⚡ Inicie sua sessão</div>';
+        document.getElementById("inputNome").value = "";
+        document.getElementById("totalEntregas").innerHTML = "0";
+        document.getElementById("proxEnd").innerHTML = "---";
+        document.getElementById("gpsStatus").innerHTML = "";
+        
+        if (linhaRota) linhaRota.remove();
+        if (marcadorMoto) marcadorMoto.remove();
+        clientesMarkers.forEach(m => { if(m) mapa.removeLayer(m); });
+        clientesMarkers = [];
+        
+        alert("Sessão encerrada!");
+        location.reload();
+    }
+
+    // ========== MODO CLIENTE (RASTREAMENTO POR LINK) ==========
+    function modoCliente() {
+        const params = new URLSearchParams(window.location.search);
+        const entregaId = params.get('id');
+        const entregador = params.get('entregador') || "Entregador";
+        
+        if (entregaId) {
+            document.getElementById("areaEntregador").style.display = "none";
+            document.getElementById("entregadorNome").innerHTML = entregador;
+            document.getElementById("totalEntregas").innerHTML = "Rastreando";
+            
+            // Carregar dados da entrega
+            const saved = localStorage.getItem("mototrack_global");
+            if (saved) {
+                const dados = JSON.parse(saved);
+                const entrega = dados.entregas?.find(e => e.id === entregaId);
+                
+                if (entrega) {
+                    document.getElementById("proxEnd").innerHTML = entrega.endereco.substring(0, 30);
+                    
+                    // Adicionar marcador da casa do cliente
+                    const iconeCasa = L.divIcon({
+                        html: '<div style="background:#ff8c42; width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid white; box-shadow:0 2px 8px black;"><span style="font-size:22px;">🏡</span></div>',
+                        iconSize: [38, 38]
+                    });
+                    const casaMarker = L.marker([entrega.lat, entrega.lng], { icon: iconeCasa })
+                        .addTo(mapa)
+                        .bindPopup(`<b>${entrega.cliente || "Cliente"}</b><br>${entrega.endereco}`)
+                        .openPopup();
+                    
+                    // Centralizar no destino primeiro
+                    mapa.setView([entrega.lat, entrega.lng], 14);
+                    
+                    // Adicionar marcador da moto se tiver posição
+                    if (dados.posicaoEntregador && dados.posicaoEntregador.lat) {
+                        const iconeMoto = L.divIcon({
+                            html: '<div style="background:#3ecf8e; width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid white; box-shadow:0 2px 8px black;"><span style="font-size:22px;">🏍️</span></div>',
+                            iconSize: [38, 38]
+                        });
+                        marcadorMoto = L.marker([dados.posicaoEntregador.lat, dados.posicaoEntregador.lng], { icon: iconeMoto }).addTo(mapa);
+                        
+                        // Desenhar rota
+                        const rotaPontos = [[dados.posicaoEntregador.lat, dados.posicaoEntregador.lng], [entrega.lat, entrega.lng]];
+                        linhaRota = L.polyline(rotaPontos, { color: "#3ecf8e", weight: 4, dashArray: "8,8" }).addTo(mapa);
+                        
+                        // Ajustar view para mostrar ambos
+                        const bounds = L.latLngBounds(rotaPontos);
+                        mapa.fitBounds(bounds, { padding: [60, 60] });
+                    }
+                    
+                    document.getElementById("listaContainer").innerHTML = `
+                        <div class="empty-state">
+                            🏍️ <strong>Rastreamento ativo</strong><br>
+                            <small>📍 Destino: ${entrega.endereco}</small><br>
+                            <small>🔄 A página atualiza automaticamente a cada 3 segundos</small>
+                        </div>
+                    `;
+                } else {
+                    document.getElementById("listaContainer").innerHTML = `
+                        <div class="empty-state">
+                            ⚠️ Entrega não encontrada<br>
+                            <small>O link pode ter expirado</small>
+                        </div>
+                    `;
+                }
+            } else {
+                document.getElementById("listaContainer").innerHTML = `
+                    <div class="empty-state">
+                        🟡 Aguardando entregador iniciar a rota...<br>
+                        <small>O entregador ainda não compartilhou a localização</small>
+                    </div>
+                `;
+            }
+            
+            // Atualizar periodicamente
+            const intervalo = setInterval(() => {
+                const saved = localStorage.getItem("mototrack_global");
+                if (saved) {
+                    const dados = JSON.parse(saved);
+                    const entrega = dados.entregas?.find(e => e.id === entregaId);
+                    
+                    if (dados.posicaoEntregador && dados.posicaoEntregador.lat) {
+                        if (marcadorMoto) {
+                            marcadorMoto.setLatLng([dados.posicaoEntregador.lat, dados.posicaoEntregador.lng]);
+                        } else {
+                            const iconeMoto = L.divIcon({
+                                html: '<div style="background:#3ecf8e; width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid white; box-shadow:0 2px 8px black;"><span style="font-size:22px;">🏍️</span></div>',
+                                iconSize: [38, 38]
+                            });
+                            marcadorMoto = L.marker([dados.posicaoEntregador.lat, dados.posicaoEntregador.lng], { icon: iconeMoto }).addTo(mapa);
+                        }
+                        
+                        if (entrega && linhaRota) {
+                            linhaRota.setLatLngs([[dados.posicaoEntregador.lat, dados.posicaoEntregador.lng], [entrega.lat, entrega.lng]]);
+                        } else if (entrega) {
+                            if (linhaRota) linhaRota.remove();
+                            linhaRota = L.polyline([[dados.posicaoEntregador.lat, dados.posicaoEntregador.lng], [entrega.lat, entrega.lng]], {
+                                color: "#3ecf8e", weight: 4, dashArray: "8,8"
+                            }).addTo(mapa);
+                        }
+                        
+                        document.getElementById("listaContainer").innerHTML = `
+                            <div class="empty-state">
+                                🏍️ <strong>Entregador a caminho!</strong><br>
+                                <small>📍 Destino: ${entrega?.endereco || "carregando..."}</small><br>
+                                <small>🔄 Atualização em tempo real</small>
+                            </div>
+                        `;
+                    }
+                }
+            }, 3000);
+        }
+    }
+
+    // ========== INICIALIZAR ==========
+    initMap();
+    carregarLocal();
+    modoCliente();
+    
+    document.getElementById("btnIniciar").onclick = iniciarSessao;
+    document.getElementById("btnAddEntrega").onclick = adicionarEntrega;
+    document.getElementById("btnReset").onclick = resetarSessao;
+</script>
+</body>
+</html>
